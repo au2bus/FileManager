@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: filemanager-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - filemanager-network
+    environment:
+      - MONGO_INITDB_DATABASE=filemanager
+    ports:
+      - "27017:27017"
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: filemanager-backend
+    restart: unless-stopped
+    ports:
+      - "5001:5001"
+    environment:
+      - NODE_ENV=production
+      - PORT=5001
+      - MONGODB_URI=mongodb://mongo:27017/filemanager
+      - UPLOAD_DIR=/app/uploads
+      - MAX_FILE_SIZE=104857600
+    volumes:
+      - file-uploads:/app/uploads
+    networks:
+      - filemanager-network
+    depends_on:
+      - mongo
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: filemanager-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    networks:
+      - filemanager-network
+    depends_on:
+      - backend
+
+volumes:
+  mongo-data:
+    driver: local
+  file-uploads:
+    driver: local
+
+networks:
+  filemanager-network:
+    driver: bridge
